@@ -5,6 +5,7 @@ specs := import(":specs")
 
 calculateUsage := func(vGeneSpec, jGeneSpec, abundanceSpec, tsv) {
 	wf := pt.workflow().
+			 name("gene-usage").
 			 mem("16GiB"). // @TODO: set based on the size of the input
 			 cpu(4)
 	df := wf.frame(tsv)
