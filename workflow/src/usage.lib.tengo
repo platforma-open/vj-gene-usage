@@ -5,8 +5,13 @@ specs := import(":specs")
 
 calculateUsage := func(vGeneSpec, jGeneSpec, abundanceSpec, tsv) {
 	wf := pt.workflow().
-			 mem("16GiB"). // @TODO: set based on the size of the input
+			 name("gene-usage").
 			 cpu(4)
+	// TSV input is auto-sized from its bytes. Parquet input (subset runs) keeps a fixed request:
+	// byte-based sizing is unverified on compressed parquet.
+	if tsv.xsvType == "parquet" {
+		wf.mem("16GiB")
+	}
 	df := wf.frame(tsv)
 
 	// An imported (bare) set may leave a gene blank on some records; MiXCR never does. A record
