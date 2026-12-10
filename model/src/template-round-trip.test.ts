@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { kind } from "@platforma-open/milaboratories.vj-usage.kind";
-import { initBlockData } from "./dataModel";
+import { blockDataModel, initBlockData } from "./dataModel";
 import { defaultSubtitle } from "./label";
-import { deriveTemplateParams } from "./templateParams";
-import type { BlockData } from "./types";
+import { applyParams, deriveTemplateParams } from "./templateParams";
+import type { BlockData, BlockParams } from "./types";
+
+/** The data a new block gets, as the data model hands it out. */
+const defaults = (): BlockData => blockDataModel.getDefaultData().data;
+
+/** Params as the block receives them: they cross a JSON boundary, which drops undefined keys. */
+const viaJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /**
  * The three steps a project template actually takes between two blocks: the source block's
@@ -12,9 +18,7 @@ import type { BlockData } from "./types";
  * again.
  */
 const roundTrip = (data: BlockData): BlockData =>
-  initBlockData(
-    kind.parseInitializationParams(JSON.parse(JSON.stringify(deriveTemplateParams(data)))),
-  );
+  applyParams(defaults(), kind.parseInitializationParams(viaJson(deriveTemplateParams(data))));
 
 const usagePlot = (title: string, currentTab: "settings" | null) => ({
   title,
@@ -79,7 +83,7 @@ describe("export -> apply", () => {
   });
 
   it("seeds a block with no params at all from the defaults", () => {
-    const fresh = initBlockData(undefined);
+    const fresh = defaults();
 
     expect(fresh.datasetRef).toBeUndefined();
     expect(fresh.scChain).toBe("A");
@@ -108,3 +112,100 @@ describe("export -> apply", () => {
     expect(seeded.vjUsagePlotState.currentTab).toBeNull();
   });
 });
+
+const DATASET = { __isRef: true, blockId: "b1", name: "pf/dataset" } as const;
+const OTHER_DATASET = { __isRef: true, blockId: "b3", name: "pf/dataset" } as const;
+const SUBSET = { __isRef: true, blockId: "b2", name: "labels.igg" } as const;
+
+const DATA: Record<string, BlockData> = {
+  defaults: defaults(),
+  configured: CONFIGURED,
+  "half-configured": { ...CONFIGURED, datasetRef: undefined, filterRef: undefined },
+  "falsy values": { ...CONFIGURED, allele: false, weightedFlag: false, customBlockLabel: "" },
+};
+
+const PARAMS: Record<string, BlockParams> = {
+  empty: {},
+  "dataset only": { datasetRef: DATASET },
+  full: {
+    datasetRef: OTHER_DATASET,
+    filterRef: SUBSET,
+    scChain: "B",
+    allele: true,
+    weightedFlag: false,
+    customBlockLabel: "run 8",
+  },
+  "falsy values": { datasetRef: DATASET, allele: false, weightedFlag: false, customBlockLabel: "" },
+};
+
+describe("applyParams(d, templateParams(d)) is d", () => {
+  for (const [name, data] of Object.entries(DATA)) {
+    it(name, () => {
+      expect(applyParams(data, viaJson(deriveTemplateParams(data)))).toStrictEqual(data);
+    });
+  }
+});
+
+describe("templateParams(applyParams(d, p)) does not depend on d", () => {
+  for (const [paramsName, params] of Object.entries(PARAMS)) {
+    for (const [dataName, data] of Object.entries(DATA)) {
+      it(`${paramsName} onto ${dataName}`, () => {
+        expect(viaJson(deriveTemplateParams(applyParams(data, viaJson(params))))).toEqual(
+          viaJson(deriveTemplateParams(applyParams(defaults(), viaJson(params)))),
+        );
+      });
+    }
+  }
+});
+
+describe("applyParams", () => {
+  // What `init(params)` built before the block declared `applyParams`.
+  it("onto the defaults, gives what a block created from the params got before", () => {
+    expect(applyParams(defaults(), viaJson(PARAMS.full))).toStrictEqual({
+      ...initBlockData(),
+      datasetRef: OTHER_DATASET,
+      filterRef: SUBSET,
+      scChain: "B",
+      allele: true,
+      weightedFlag: false,
+      customBlockLabel: "run 8",
+    });
+    expect(applyParams(defaults(), viaJson(PARAMS.empty))).toStrictEqual(initBlockData());
+  });
+
+  it("writes the defaults for params that are absent, not the values data had", () => {
+    const applied = applyParams(CONFIGURED, viaJson(PARAMS.empty));
+
+    expect(applied.datasetRef).toBeUndefined();
+    expect(applied.filterRef).toBeUndefined();
+    expect(applied.scChain).toBe("A");
+    expect(applied.allele).toBe(false);
+    expect(applied.weightedFlag).toBe(true);
+    expect(applied.customBlockLabel).toBe("");
+  });
+
+  it("keeps the plot view state", () => {
+    const applied = applyParams(CONFIGURED, viaJson(PARAMS.full));
+
+    expect(applied.vUsagePlotState).toStrictEqual(CONFIGURED.vUsagePlotState);
+    expect(applied.jUsagePlotState).toStrictEqual(CONFIGURED.jUsagePlotState);
+    expect(applied.vjUsagePlotState).toStrictEqual(CONFIGURED.vjUsagePlotState);
+  });
+
+  it("keeps the subtitle label while the dataset and subset stay the same", () => {
+    const applied = applyParams(CONFIGURED, viaJson({ ...PARAMS.full, ...sameInput() }));
+
+    expect(applied.subtitleLabel).toBe(CONFIGURED.subtitleLabel);
+  });
+
+  it("clears the subtitle label when the dataset or the subset changes", () => {
+    expect(applyParams(CONFIGURED, viaJson(PARAMS.full)).subtitleLabel).toBe("");
+    expect(
+      applyParams(CONFIGURED, viaJson({ ...sameInput(), filterRef: undefined })).subtitleLabel,
+    ).toBe("");
+  });
+});
+
+function sameInput(): BlockParams {
+  return { datasetRef: CONFIGURED.datasetRef, filterRef: CONFIGURED.filterRef };
+}
