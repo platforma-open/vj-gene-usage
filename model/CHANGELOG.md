@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.vj-usage.model
 
+## 2.7.0
+
+### Minor Changes
+
+- a3d5bf4: Declare `applyParams`, so the block puts its params onto existing data itself: every setting is written from the params, the plot view state is kept, and the subtitle's dataset label is cleared when the dataset or subset changes.
+
+### Patch Changes
+
+- b8e4b10: Update the Platforma SDK to 1.97.
+
 ## 2.6.3
 
 ### Patch Changes

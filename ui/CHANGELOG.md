@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.vj-usage.ui
 
+## 2.7.0
+
+### Patch Changes
+
+- b8e4b10: Update the Platforma SDK to 1.97.
+- Updated dependencies [a3d5bf4]
+- Updated dependencies [b8e4b10]
+  - @platforma-open/milaboratories.vj-usage.model@2.7.0
+
 ## 2.6.3
 
 ### Patch Changes
