@@ -51,7 +51,7 @@
       "support": "mailto:support@milaboratories.com",
       "description": "Analyzes V and J gene segment usage frequencies in T-cell and B-cell receptor repertoires to identify biases associated with antigen exposure or disease states.",
       "longDescription": "file:../docs/description.md",
-      "changelog": "file:../CHANGELOG.md",
+      "changelog": "file:CHANGELOG.md",
       "tags": [
         "airr",
         "downstream"
