@@ -6,5 +6,4 @@
 "@platforma-open/milaboratories.vj-usage.kind": patch
 ---
 
-- Memory for the usage calculation follows the input size
-- Small bug fixes and improvements
+Memory for the V/J usage calculation scales with the input table size.
