@@ -16,6 +16,7 @@ filter := func(arr, predicate) {
 }
 
 usage := import(":usage")
+exportUsage := import(":export-usage")
 
 wf.prepare(func(args) {
 	bundleBuilder := wf.createPBundleBuilder()
@@ -109,17 +110,7 @@ wf.body(func(args) {
 
 	tsv := undefined
 	if is_undefined(filterColumn) {
-		table := pframes.tsvFileBuilder()
-		table.mem("16GiB") // @TODO: set based on the size of the input
-
-		table.setAxisHeader("pl7.app/sampleId", "sample")
-		table.setAxisHeader(abundanceSpec.axesSpec[1].name, "clonotypeKey")
-		table.add(vGeneCol, {header: "vGene"})
-		table.add(jGeneCol, {header: "jGene"})
-		table.add(columns.getColumn("abundance"), {header: "abundance"})
-		// buildForPT() (not build()) so the TSV carries a declared PTabler schema: column
-		// types come from the p-column/axis specs instead of polars' CSV type inference.
-		tsv = table.buildForPT()
+		tsv = exportUsage(vGeneCol, jGeneCol, columns.getColumn("abundance"))
 	} else {
 		// The abundance is the filtered primary and the genes fill its rows. Parquet keeps the
 		// spec types, as buildForPT does for the TSV.

@@ -12,4 +12,15 @@ configure := func(wf, hasBlobSize) {
 	wf.memSlope(12)
 }
 
-export { configure: configure }
+configureExport := func(wf, hasBlobSize) {
+	// Older backends cannot determine input size.
+	// Preserve the previous 16 GiB allocation on those backends.
+	if !hasBlobSize {
+		wf.mem("16GiB")
+		return
+	}
+	wf.memIntercept(2 * units.GiB)
+	wf.memSlope(19)
+}
+
+export { configure: configure, configureExport: configureExport }

@@ -30,3 +30,34 @@ TestUsageLegacyRam := func() {
 	memory.configure({ mem: func(value) { request = value } }, false)
 	test.isEqual("16GiB", request)
 }
+
+pt := import("@platforma-sdk/workflow-tengo:pt")
+
+TestExportMemory := func() {
+	for supported in [true, false] {
+		wf := pt.workflow()
+		mem := wf.mem
+		intercept := wf.memIntercept
+		slope := wf.memSlope
+		opts := {}
+		wf.mem = func(n) { opts.mem = n; return mem(n) }
+		wf.memIntercept = func(n) { opts.intercept = n; return intercept(n) }
+		wf.memSlope = func(n) { opts.slope = n; return slope(n) }
+		memory.configureExport(wf, supported)
+		if !supported {
+			test.isEqual({ mem: "16GiB" }, opts)
+			continue
+		}
+		test.isTrue(is_undefined(opts.mem))
+		for retry in [true, false] {
+			opts.canRetry = retry
+			ast := f.resolveAst(sizing.ramFormula(opts), {}, ["column"])
+			eval := func(bytes) {
+				return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+			}
+			test.isEqual(21 * units.GiB, eval(units.GiB))
+			test.isTrue(eval(1106 * units.MiB) >= 2 * 10978 * units.MiB)
+			test.isTrue(eval(3174 * units.MiB) >= 2 * 29789 * units.MiB)
+		}
+	}
+}
