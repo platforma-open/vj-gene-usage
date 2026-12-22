@@ -1,0 +1,13 @@
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Cover twice the measured peak across TSV and subset Parquet inputs.
+configure := func(wf, hasBlobSize) {
+	if !hasBlobSize {
+		wf.mem("16GiB")
+		return
+	}
+	wf.memIntercept(4 * units.GiB)
+	wf.memSlope(12)
+}
+
+export { configure: configure }
