@@ -4,7 +4,10 @@ file := import("@platforma-sdk/workflow-tengo:file")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 exportUsage := import(":export-usage")
 
-self.defineOutputs("original", "current")
+exportFiltered := import(":export-filtered-usage")
+pt := import("@platforma-sdk/workflow-tengo:pt")
+
+self.defineOutputs("original", "current", "filteredOriginal", "filteredCurrent")
 self.body(func(inputs) {
 	col := func(id) { return { spec: inputs.specs[id], data: inputs[id] } }
 	v := col("vGene")
@@ -28,5 +31,25 @@ self.body(func(inputs) {
 	}
 	ll.assert(original.xsvType == current.xsvType, "format changed")
 	ll.assert(byName(original.schema) == byName(current.schema), "schema changed")
-	return { original: file.exportFile(original.file), current: file.exportFile(current.file) }
+
+	subset := col("subset")
+	legacy := pframes.tableBuilder("parquet").setColumnJoin("left")
+	legacy.mem("16GiB")
+	legacy.setAxisHeader("pl7.app/sampleId", "sample")
+	legacy.setAxisHeader(a.spec.axesSpec[1].name, "clonotypeKey")
+	legacy.addPrimary("main", { __isPrimaryRef: "v1", column: a, filter: subset }, { header: "abundance" })
+	legacy.addColumn(v, { header: "vGene" })
+	legacy.addColumn(j, { header: "jGene" })
+
+	toTsv := func(input) {
+		wf := pt.workflow()
+		wf.frame(input, { xsvType: "parquet" }).save("subset.tsv")
+		return file.exportFile(wf.run().getFile("subset.tsv"))
+	}
+	return {
+		original: file.exportFile(original.file),
+		current: file.exportFile(current.file),
+		filteredOriginal: toTsv(legacy.build()),
+		filteredCurrent: toTsv(exportFiltered(v, j, a, subset).file)
+	}
 })

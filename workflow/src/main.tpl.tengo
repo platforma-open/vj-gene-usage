@@ -1,3 +1,4 @@
+exportFilteredUsage := import(":export-filtered-usage")
 // "hello world"
 wf := import("@platforma-sdk/workflow-tengo:workflow")
 ll := import("@platforma-sdk/workflow-tengo:ll")
@@ -114,18 +115,7 @@ wf.body(func(args) {
 	} else {
 		// The abundance is the filtered primary and the genes fill its rows. Parquet keeps the
 		// spec types, as buildForPT does for the TSV.
-		table := pframes.tableBuilder("parquet").setColumnJoin("left")
-		table.mem("16GiB")
-		table.setAxisHeader("pl7.app/sampleId", "sample")
-		table.setAxisHeader(abundanceSpec.axesSpec[1].name, "clonotypeKey")
-		table.addPrimary("main", {
-			__isPrimaryRef: "v1",
-			column: columns.getColumn("abundance"),
-			filter: filterColumn
-		}, {header: "abundance"})
-		table.addColumn(vGeneCol, {header: "vGene"})
-		table.addColumn(jGeneCol, {header: "jGene"})
-		tsv = { xsvType: "parquet", file: table.build() }
+		tsv = exportFilteredUsage(vGeneCol, jGeneCol, columns.getColumn("abundance"), filterColumn)
 	}
 
 	results := usage.calculateUsage(vGeneSpec, jGeneSpec, abundanceSpec, tsv)

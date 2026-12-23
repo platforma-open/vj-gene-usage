@@ -1,0 +1,14 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+memory := import(":memory")
+
+export func(vGene, jGene, abundance, filterColumn) {
+	wf := pt.workflow()
+	memory.configureFixed(wf)
+	filtered := pt.p.inner(pt.p.column("abundance", abundance), pt.p.column("filter", filterColumn))
+	wf.frame(pt.p.outer(filtered, pt.p.column("vGene", vGene), pt.p.column("jGene", jGene))).
+		select(pt.sc.axis(abundance.spec.axesSpec[0]).alias("sample"),
+			pt.sc.axis(abundance.spec.axesSpec[1]).alias("clonotypeKey"),
+			pt.col("abundance"), pt.col("vGene"), pt.col("jGene")).
+		save("result.parquet")
+	return { xsvType: "parquet", file: wf.run().getFile("result.parquet") }
+}

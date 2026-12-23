@@ -1,11 +1,18 @@
 units := import("@platforma-sdk/workflow-tengo:units")
 
+// Keep the 16 GiB initial grant while allowing the SDK to retry after OOM.
+configureFixed := func(wf) {
+	wf.memFloor(16 * units.GiB)
+	wf.memIntercept(16 * units.GiB)
+	wf.memSlope(0)
+}
+
 // Cover twice the measured peak across TSV and subset Parquet inputs.
 configure := func(wf, hasBlobSize) {
 	// Older backends cannot determine input size.
 	// Preserve the previous 16 GiB allocation on those backends.
 	if !hasBlobSize {
-		wf.mem("16GiB")
+		configureFixed(wf)
 		return
 	}
 	wf.memIntercept(4 * units.GiB)
@@ -16,11 +23,11 @@ configureExport := func(wf, hasBlobSize) {
 	// Older backends cannot determine input size.
 	// Preserve the previous 16 GiB allocation on those backends.
 	if !hasBlobSize {
-		wf.mem("16GiB")
+		configureFixed(wf)
 		return
 	}
 	wf.memIntercept(2 * units.GiB)
 	wf.memSlope(19)
 }
 
-export { configure: configure, configureExport: configureExport }
+export { configureFixed: configureFixed, configure: configure, configureExport: configureExport }

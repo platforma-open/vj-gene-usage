@@ -11,18 +11,19 @@ const specs = {
     valueType: "Int",
     axesSpec: [sample, key],
   },
+  subset: { ...gene, name: "test/subset" },
   vGene: { ...gene, name: "test/v" },
   jGene: { ...gene, name: "test/j" },
 };
 
 tplTest.skipIf(!process.env.PL_ADDRESS)(
-  "plain usage export preserves the typed TSV",
+  "usage exports preserve the typed TSV and filtered Parquet rows",
   { timeout: 360000 },
   async ({ helper, driverKit }) => {
     const result = await helper.renderTemplate(
       false,
       { type: "from-file", path: "../workflow/dist/tengo/tpl/test.export-usage.test.plj.gz" },
-      ["original", "current"],
+      ["original", "current", "filteredOriginal", "filteredCurrent"],
       (tx) => {
         const column = (keyLength: number, data: Record<string, number | string>) => {
           const ref = tx.createStruct(
@@ -40,12 +41,13 @@ tplTest.skipIf(!process.env.PL_ADDRESS)(
             '["02","k2"]': 3,
             '["02","k3"]': 7,
           }),
+          subset: column(1, { '["k1"]': "a", '["k2"]': "b" }),
           vGene: column(1, { '["k1"]': "a", '["k2"]': "b", '["k3"]': "c" }),
           jGene: column(1, { '["k1"]': "x", '["k2"]': "y" }),
         };
       },
     );
-    for (const output of ["original", "current"] as const) {
+    for (const output of ["original", "current", "filteredOriginal", "filteredCurrent"] as const) {
       const handle = await awaitStableState(
         result.computeOutput(output, (acc, ctx) =>
           acc ? driverKit.blobDriver.getOnDemandBlob(acc.persist(), ctx).handle : undefined,
@@ -56,6 +58,18 @@ tplTest.skipIf(!process.env.PL_ADDRESS)(
         .toString()
         .replace(/\r?\n$/, "")
         .split("\n");
+      if (output.startsWith("filtered")) {
+        deepStrictEqual(
+          [header, ...rows.sort()],
+          [
+            "sample\tclonotypeKey\tabundance\tvGene\tjGene",
+            "01\tk1\t10\ta\tx",
+            "01\tk2\t5\tb\ty",
+            "02\tk2\t3\tb\ty",
+          ],
+        );
+        continue;
+      }
       deepStrictEqual(
         [header, ...rows.sort()],
         [
