@@ -1,5 +1,3 @@
-// After building workflow, set PL_ADDRESS and run:
-// pnpm --dir test exec vitest run --config golden/vitest.config.mts
 import { ML, awaitStableState, tplTest } from "@platforma-sdk/test";
 import { deepStrictEqual } from "node:assert";
 
@@ -17,7 +15,7 @@ const specs = {
   jGene: { ...gene, name: "test/j" },
 };
 
-tplTest(
+tplTest.skipIf(!process.env.PL_ADDRESS)(
   "plain usage export preserves the typed TSV",
   { timeout: 360000 },
   async ({ helper, driverKit }) => {
