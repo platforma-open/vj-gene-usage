@@ -1,0 +1,70 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+sizing := import("@platforma-sdk/workflow-tengo:pt.sizing")
+memory := import(":memory")
+
+TestUsageRam := func() {
+	for retry in [false, true] {
+		opts := { canRetry: retry }
+		memory.configure({
+			memIntercept: func(value) { opts.intercept = value },
+			memSlope: func(value) { opts.slope = value }
+		}, true)
+		ram := sizing.ramFormula(opts)
+		ast := f.resolveAst(ram, {}, ["input"])
+		eval := func(bytes) {
+			return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+		}
+		test.isEqual(4 * units.GiB, eval(0))
+		test.isEqual(16 * units.GiB, eval(units.GiB))
+		// Tightest TSV and subset Parquet benchmark cases, rounded up to MiB.
+		test.isEqual(true, eval(788867363) >= 2 * 6433 * units.MiB)
+		test.isEqual(true, eval(114094362) >= 2 * 1823 * units.MiB)
+		test.isEqual(4 * units.GiB, f.fallbackOf(ram))
+	}
+}
+
+TestLegacyRam := func() {
+	for configure in [memory.configure, memory.configureExport] {
+		opts := {}
+		configure({
+			memIntercept: func(n) { opts.intercept = n },
+			memSlope: func(n) { opts.slope = n },
+			memFloor: func(n) { opts.floor = n }
+		}, false)
+		for retry in [true, false] {
+			opts.canRetry = retry
+			ram := sizing.ramFormula(opts)
+			ast := f.resolveAst(ram, {}, ["column"])
+			test.isEqual(16 * units.GiB, f.fallbackOf(ram))
+			test.isEqual(16 * units.GiB, f.evaluateResource(ast, { size: func(files) { return 10 * units.GiB } }, "ram"))
+		}
+	}
+}
+
+pt := import("@platforma-sdk/workflow-tengo:pt")
+
+TestExportMemory := func() {
+
+	wf := pt.workflow()
+	mem := wf.mem
+	intercept := wf.memIntercept
+	slope := wf.memSlope
+	opts := {}
+	wf.mem = func(n) { opts.mem = n; return mem(n) }
+	wf.memIntercept = func(n) { opts.intercept = n; return intercept(n) }
+	wf.memSlope = func(n) { opts.slope = n; return slope(n) }
+	memory.configureExport(wf, true)
+	test.isTrue(is_undefined(opts.mem))
+	for retry in [true, false] {
+		opts.canRetry = retry
+		ast := f.resolveAst(sizing.ramFormula(opts), {}, ["column"])
+		eval := func(bytes) {
+			return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+		}
+		test.isEqual(21 * units.GiB, eval(units.GiB))
+		test.isTrue(eval(1106 * units.MiB) >= 2 * 10978 * units.MiB)
+		test.isTrue(eval(3174 * units.MiB) >= 2 * 29789 * units.MiB)
+	}
+}

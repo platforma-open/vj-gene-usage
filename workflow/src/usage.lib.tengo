@@ -1,12 +1,13 @@
+feats := import("@platforma-sdk/workflow-tengo:feats")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 specs := import(":specs")
+memory := import(":memory")
 
 calculateUsage := func(vGeneSpec, jGeneSpec, abundanceSpec, tsv) {
-	wf := pt.workflow().
-			 mem("16GiB"). // @TODO: set based on the size of the input
-			 cpu(4)
+	wf := pt.workflow().cpu(4)
+	memory.configure(wf, feats.hasBlobSize)
 	df := wf.frame(tsv)
 
 	// An imported (bare) set may leave a gene blank on some records; MiXCR never does. A record
