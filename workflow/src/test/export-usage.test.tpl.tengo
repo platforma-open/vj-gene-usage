@@ -1,0 +1,55 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+pframes := import("@platforma-sdk/workflow-tengo:pframes")
+file := import("@platforma-sdk/workflow-tengo:file")
+ll := import("@platforma-sdk/workflow-tengo:ll")
+exportUsage := import(":export-usage")
+
+exportFiltered := import(":export-filtered-usage")
+pt := import("@platforma-sdk/workflow-tengo:pt")
+
+self.defineOutputs("original", "current", "filteredOriginal", "filteredCurrent")
+self.body(func(inputs) {
+	col := func(id) { return { spec: inputs.specs[id], data: inputs[id] } }
+	v := col("vGene")
+	j := col("jGene")
+	a := col("abundance")
+
+	table := pframes.tsvFileBuilder()
+	table.mem("16GiB")
+	table.setAxisHeader("pl7.app/sampleId", "sample")
+	table.setAxisHeader(a.spec.axesSpec[1].name, "clonotypeKey")
+	table.add(v, { header: "vGene" })
+	table.add(j, { header: "jGene" })
+	table.add(a, { header: "abundance" })
+	original := table.buildForPT()
+	current := exportUsage(v, j, a)
+
+	byName := func(schema) {
+		types := {}
+		for c in schema { types[c.column] = [c.type, c.nullValue] }
+		return types
+	}
+	ll.assert(original.xsvType == current.xsvType, "format changed")
+	ll.assert(byName(original.schema) == byName(current.schema), "schema changed")
+
+	subset := col("subset")
+	legacy := pframes.tableBuilder("parquet").setColumnJoin("left")
+	legacy.mem("16GiB")
+	legacy.setAxisHeader("pl7.app/sampleId", "sample")
+	legacy.setAxisHeader(a.spec.axesSpec[1].name, "clonotypeKey")
+	legacy.addPrimary("main", { __isPrimaryRef: "v1", column: a, filter: subset }, { header: "abundance" })
+	legacy.addColumn(v, { header: "vGene" })
+	legacy.addColumn(j, { header: "jGene" })
+
+	toTsv := func(input) {
+		wf := pt.workflow()
+		wf.frame(input, { xsvType: "parquet" }).save("subset.tsv")
+		return file.exportFile(wf.run().getFile("subset.tsv"))
+	}
+	return {
+		original: file.exportFile(original.file),
+		current: file.exportFile(current.file),
+		filteredOriginal: toTsv(legacy.build()),
+		filteredCurrent: toTsv(exportFiltered(v, j, a, subset).file)
+	}
+})

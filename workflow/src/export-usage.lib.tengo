@@ -1,0 +1,35 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+feats := import("@platforma-sdk/workflow-tengo:feats")
+memory := import(":memory")
+
+// Keep the full join, missing-value marker and declared types from buildForPT().
+export func(vGene, jGene, abundance) {
+	wf := pt.workflow()
+	memory.configureExport(wf, feats.hasBlobSize)
+	key := abundance.spec.axesSpec[1]
+	sample := abundance.spec.axesSpec[0]
+	na := "%%NA%%"
+	wf.frame(pt.p.full(
+		pt.p.column("vGene", vGene),
+		pt.p.column("jGene", jGene),
+		pt.p.column("abundance", abundance)
+	)).select(pt.sc.numeric().fillNull(na), pt.sc.string().fillNull(na)).
+		select(pt.sc.axis(key).alias("clonotypeKey"), pt.sc.axis(sample).alias("sample"),
+			pt.col("vGene"), pt.col("jGene"), pt.col("abundance")).
+		save("result.tsv")
+
+	column := func(name, valueType) {
+		return { column: name, type: valueType, nullValue: na }
+	}
+	return {
+		xsvType: "tsv",
+		file: wf.run().getFile("result.tsv"),
+		schema: [
+			column("clonotypeKey", key.type),
+			column("sample", sample.type),
+			column("vGene", vGene.spec.valueType),
+			column("jGene", jGene.spec.valueType),
+			column("abundance", abundance.spec.valueType)
+		]
+	}
+}
