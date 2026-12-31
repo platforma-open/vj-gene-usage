@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.vj-usage.kind
 
+## 1.1.2
+
+### Patch Changes
+
+- 44e78bf: Memory for the V/J usage calculation scales with the input table size.
+
 ## 1.1.1
 
 ### Patch Changes
